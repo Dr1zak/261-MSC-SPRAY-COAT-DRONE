@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Author and play a collision-checked kinematic site preview in Isaac Sim."""
 import argparse
+import csv
 import math
 from pathlib import Path
 
@@ -27,10 +28,20 @@ try:
     import omni.timeline
     import omni.usd
     from isaacsim.core.utils.viewports import set_camera_view
-    from pxr import Usd, UsdGeom
-    from construction_site import WAYPOINTS, validate_flight_path
+    import yaml
+    from pxr import Gf, Usd, UsdGeom
+    from construction_site import (WAYPOINTS, marking_tour, sample_marking_tour,
+                                   validate_flight_path, validate_sand_mounds)
 
     validate_flight_path()
+    scenario = yaml.safe_load((root/'config/scenarios/construction_site.yaml').read_text())
+    spray = yaml.safe_load((root/'config/spray_model.yaml').read_text())
+    with (root/scenario['layout']).open(newline='') as stream:
+        marks = list(csv.DictReader(stream))
+    if [(float(row['x_m']),float(row['y_m'])) for row in marks] != \
+            [waypoint[:2] for waypoint in WAYPOINTS[1:-1]]:
+        raise RuntimeError('Construction flight waypoints do not match marking targets')
+    validate_sand_mounds([(float(row['x_m']),float(row['y_m'])) for row in marks])
     stage = Usd.Stage.Open(str(source))
     if not stage:
         raise RuntimeError(f'Cannot open site USD: {source}')
@@ -46,25 +57,48 @@ try:
     speed = 5.0  # metres per second; visualization only
     fps = 60.0
     dt = 0.1
-    legs = [math.dist(a, b) for a, b in zip(WAYPOINTS, WAYPOINTS[1:])]
-    total_time = sum(legs) / speed
+    segments = marking_tour(speed=speed,
+                            stabilization_s=float(scenario['stabilization_s']),
+                            spray_s=float(spray['pulse_s']))
+    total_time = segments[-1]['end_s']
     translate_ops = [op for op in UsdGeom.Xformable(robot).GetOrderedXformOps()
                      if op.GetOpName() == 'xformOp:translate']
     if len(translate_ops) != 1:
         raise RuntimeError('Expected one robot root translation op')
     translate = translate_ops[0]
-    cumulative = [0.0]
-    for distance in legs:
-        cumulative.append(cumulative[-1] + distance / speed)
     sample_count = math.ceil(total_time / dt)
     for i in range(sample_count + 1):
         t = min(i * dt, total_time)
-        leg = next((j for j in range(len(legs)) if t <= cumulative[j+1]), len(legs)-1)
-        f = (t - cumulative[leg]) / (cumulative[leg+1] - cumulative[leg])
-        a, b = WAYPOINTS[leg], WAYPOINTS[leg+1]
-        position = tuple(a[k] + (b[k] - a[k]) * f for k in range(3))
+        position = sample_marking_tour(segments,t)
         if not translate.Set(position, Usd.TimeCode(t * fps)):
             raise RuntimeError('Could not author robot translation')
+    for part in segments:
+        translate.Set(part['from'], Usd.TimeCode(part['start_s']*fps))
+        translate.Set(part['to'], Usd.TimeCode(part['end_s']*fps))
+    for part in segments:
+        if part['kind'] != 'spray':
+            continue
+        index = part['target_index']
+        mark = marks[index]
+        x, y = float(mark['x_m']), float(mark['y_m'])
+        name = mark['point_id']
+        cone = UsdGeom.Cone.Define(stage, f'/World/SprayPreview/Jet_{name}')
+        cone.CreateHeightAttr(1.24)
+        cone.CreateRadiusAttr(.11)
+        cone.CreateDisplayColorAttr([Gf.Vec3f(.95,.39,.08)])
+        cone.CreateDisplayOpacityAttr([.32])
+        UsdGeom.XformCommonAPI(cone).SetTranslate((x,y,.73))
+        cone_visibility = cone.GetVisibilityAttr()
+        cone_visibility.Set(UsdGeom.Tokens.invisible, Usd.TimeCode(0))
+        cone_visibility.Set(UsdGeom.Tokens.inherited, Usd.TimeCode(part['start_s']*fps))
+        cone_visibility.Set(UsdGeom.Tokens.invisible, Usd.TimeCode(part['end_s']*fps))
+        dot = UsdGeom.Sphere.Define(stage, f'/World/SprayPreview/Paint_{name}')
+        dot.CreateRadiusAttr(.11)
+        dot.CreateDisplayColorAttr([Gf.Vec3f(.9,.18,.04)])
+        UsdGeom.XformCommonAPI(dot).SetTranslate((x,y,.10))
+        dot_visibility = dot.GetVisibilityAttr()
+        dot_visibility.Set(UsdGeom.Tokens.invisible, Usd.TimeCode(0))
+        dot_visibility.Set(UsdGeom.Tokens.inherited, Usd.TimeCode(part['end_s']*fps))
     stage.SetTimeCodesPerSecond(fps)
     stage.SetFramesPerSecond(fps)
     stage.SetStartTimeCode(0)
@@ -78,7 +112,7 @@ try:
     print(f'Isaac flight: position check start={tuple(start)} midpoint={tuple(midway)}', flush=True)
     if math.dist(start, midway) < 5:
         raise RuntimeError('Robot animation has no substantial flight motion')
-    print(f'Wrote {output}; {len(WAYPOINTS)} waypoints; {total_time:.1f} s; '
+    print(f'Wrote {output}; {len(marks)} stop-and-spray waypoints; {total_time:.1f} s; '
           f'start={tuple(start)} midpoint={tuple(midway)}', flush=True)
 
     playback = total_time if args.seconds is None else args.seconds

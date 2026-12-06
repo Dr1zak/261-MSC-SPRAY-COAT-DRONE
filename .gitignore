@@ -8,3 +8,4 @@ reports/*
 !reports/.gitkeep
 assets/generated/*
 !assets/generated/.gitkeep
+.vscode/browse.vc.db*

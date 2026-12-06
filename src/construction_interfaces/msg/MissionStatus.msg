@@ -1,4 +1,6 @@
 string mission_id
+string plan_revision
+string layout_revision
 string state
 string current_target
 uint32 total

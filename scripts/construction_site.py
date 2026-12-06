@@ -13,7 +13,7 @@ OBSTACLES = (
     (7.5, 14.5, 7.5, 11.5),    # pallet stack
 )
 
-# A tour of the working area at safe altitude, with takeoff and landing at home.
+# Eight marking waypoints in layout order, with takeoff and landing at home.
 WAYPOINTS = (
     (2.0, 2.0, 0.8),
     (5.0, 5.0, 4.0),
@@ -23,12 +23,81 @@ WAYPOINTS = (
     (25.0, 43.0, 5.0),
     (43.0, 43.0, 5.0),
     (45.0, 28.0, 5.0),
-    (45.0, 18.0, 5.0),
     (45.0, 5.0, 5.0),
-    (25.0, 5.0, 5.0),
-    (5.0, 5.0, 4.0),
     (2.0, 2.0, 0.8),
 )
+
+
+def marking_tour(waypoints=WAYPOINTS, speed=5.0, vertical_speed=2.0,
+                 mark_altitude=1.5, stabilization_s=1.5, spray_s=.35):
+    """Time-indexed visual tour: cruise, descend, settle, spray, ascend."""
+    if len(waypoints) < 3 or any(value <= 0 for value in
+                                  (speed, vertical_speed, stabilization_s, spray_s)):
+        raise ValueError('invalid marking tour parameters')
+    segments = []
+    now = 0.0
+    position = tuple(waypoints[0])
+
+    def phase(kind, destination, duration, target_index=None):
+        nonlocal now, position
+        destination = tuple(destination)
+        segments.append({'kind':kind, 'start_s':now, 'end_s':now+duration,
+                         'from':position, 'to':destination,
+                         'target_index':target_index})
+        now += duration
+        position = destination
+
+    for index, cruise in enumerate(waypoints[1:-1]):
+        phase('travel', cruise, math.dist(position, cruise)/speed, index)
+        low = (cruise[0], cruise[1], mark_altitude)
+        phase('descend', low, abs(cruise[2]-mark_altitude)/vertical_speed, index)
+        phase('stabilize', low, stabilization_s, index)
+        phase('spray', low, spray_s, index)
+        phase('ascend', cruise, abs(cruise[2]-mark_altitude)/vertical_speed, index)
+    phase('return', waypoints[-1], math.dist(position, waypoints[-1])/speed)
+    return segments
+
+
+def sample_marking_tour(segments, time_s):
+    """Interpolate translation; dwell phases remain fixed at marking altitude."""
+    segment = next((part for part in segments if time_s <= part['end_s']), segments[-1])
+    span = segment['end_s']-segment['start_s']
+    fraction = max(0.0, min(1.0, (time_s-segment['start_s'])/span)) if span else 1.0
+    return tuple(a+(b-a)*fraction for a,b in zip(segment['from'],segment['to']))
+
+# Localized sand piles stay clear of the pad, ground targets, and flight tour.
+# (name, center x/y, x/y radii, peak height, RGB color)
+SAND_MOUNDS = (
+    ('NorthwestDune', 5.2, 41.3, 3.4, 3.1, 1.15, (.43, .29, .15)),
+    ('EasternSpoil', 37.5, 22.8, 3.2, 2.7, .90, (.40, .27, .14)),
+    ('SouthStockpile', 23.5, 9.1, 2.9, 2.4, .72, (.47, .33, .18)),
+    ('NorthRidge', 38.0, 47.0, 2.8, 1.8, .55, (.42, .30, .17)),
+)
+
+
+def sand_height(u, v, peak, phase):
+    """A tapered dune with small deterministic ridges and a flat perimeter."""
+    radius_squared = u*u + v*v
+    if radius_squared >= 1:
+        return 0.0
+    envelope = (1-radius_squared)**2
+    ridge = 1 + .12*math.sin(6*u + 3*v + phase)*math.cos(5*v - phase)
+    return peak*envelope*ridge
+
+
+def validate_sand_mounds(targets=(), clearance=0.85):
+    """Keep raised terrain off every flight leg and ground marking point."""
+    points = list(targets) + [WAYPOINTS[0][:2]]
+    for start, end in zip(WAYPOINTS, WAYPOINTS[1:]):
+        steps = max(1, math.ceil(math.dist(start[:2], end[:2])/.1))
+        points.extend((start[0]+(end[0]-start[0])*i/steps,
+                       start[1]+(end[1]-start[1])*i/steps)
+                      for i in range(steps+1))
+    for name, cx, cy, rx, ry, _peak, _color in SAND_MOUNDS:
+        for x, y in points:
+            distance = ((x-cx)/(rx+clearance))**2 + ((y-cy)/(ry+clearance))**2
+            if distance < 1:
+                raise ValueError(f'{name} intrudes into a flight or marking corridor')
 
 
 def validate_flight_path(bounds=(0, 50, 0, 50), margin=0.85):
@@ -45,9 +114,9 @@ def validate_flight_path(bounds=(0, 50, 0, 50), margin=0.85):
                     raise ValueError(f'flight path enters a structure footprint: {p}')
 
 
-def build(stage, box):
+def build(stage, box, record_cylinder=None, record_terrain=None):
     """Author visible, collidable construction structures on an Isaac USD stage."""
-    from pxr import Gf, UsdGeom, UsdPhysics
+    from pxr import Gf, Sdf, UsdGeom, UsdPhysics, UsdShade
 
     sand = (.52, .42, .29)
     concrete = (.64, .66, .64)
@@ -66,8 +135,51 @@ def build(stage, box):
         UsdGeom.XformCommonAPI(prim).SetTranslate((x, y, z))
         if solid:
             UsdPhysics.CollisionAPI.Apply(prim.GetPrim())
+        if record_cylinder:
+            record_cylinder('/World/Construction/' + name, x, y, z,
+                            radius, height, color, solid)
 
     cube('Terrain/SandPad', 25, 25, 0, 50, 50, .2, sand)
+    # Physical mesh patches rise from the sand pad. Their edges are flush with
+    # the pad surface, so the landing pad and marking targets retain z=0.
+    for index, (name, cx, cy, rx, ry, peak, color) in enumerate(SAND_MOUNDS):
+        grid = 12
+        vertices = []
+        colors = []
+        triangles = []
+        for iy in range(grid+1):
+            v = -1 + 2*iy/grid
+            for ix in range(grid+1):
+                u = -1 + 2*ix/grid
+                height = sand_height(u, v, peak, index*.8)
+                vertices.append((cx+rx*u, cy+ry*v, .101+height))
+                shade = .83 + .17*(height/max(peak,.01))
+                colors.append(tuple(min(1, channel*shade) for channel in color))
+        for iy in range(grid):
+            for ix in range(grid):
+                a = iy*(grid+1)+ix
+                triangles.extend(((a,a+1,a+grid+2),(a,a+grid+2,a+grid+1)))
+        path = '/World/Construction/Terrain/' + name
+        mesh = UsdGeom.Mesh.Define(stage, path)
+        mesh.CreatePointsAttr([Gf.Vec3f(*point) for point in vertices])
+        mesh.CreateFaceVertexCountsAttr([3]*len(triangles))
+        mesh.CreateFaceVertexIndicesAttr([vertex for triangle in triangles for vertex in triangle])
+        mesh.CreateSubdivisionSchemeAttr().Set(UsdGeom.Tokens.none)
+        mesh.CreateDisplayColorPrimvar(UsdGeom.Tokens.vertex).Set(
+            [Gf.Vec3f(*rgb) for rgb in colors])
+        material = UsdShade.Material.Define(
+            stage, f'/World/Construction/Materials/Sand_{index}')
+        shader = UsdShade.Shader.Define(stage, f'{material.GetPath()}/Surface')
+        shader.CreateIdAttr('UsdPreviewSurface')
+        shader.CreateInput('diffuseColor', Sdf.ValueTypeNames.Color3f).Set(
+            Gf.Vec3f(*color))
+        shader.CreateInput('roughness', Sdf.ValueTypeNames.Float).Set(.98)
+        shader.CreateInput('metallic', Sdf.ValueTypeNames.Float).Set(0.0)
+        material.CreateSurfaceOutput().ConnectToSource(shader.ConnectableAPI(), 'surface')
+        UsdShade.MaterialBindingAPI(mesh).Bind(material)
+        UsdPhysics.CollisionAPI.Apply(mesh.GetPrim())
+        if record_terrain:
+            record_terrain(path, vertices, triangles, color)
     cube('Roads/South', 25, 5, .115, 45, 3.0, .03, (.29, .30, .29))
     cube('Roads/East', 45, 25, .12, 3.0, 40, .04, (.29, .30, .29))
     cube('Roads/North', 25, 43, .115, 40, 3.0, .03, (.29, .30, .29))

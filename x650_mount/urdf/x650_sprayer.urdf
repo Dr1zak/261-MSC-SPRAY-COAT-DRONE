@@ -36,7 +36,7 @@
     <visual name="propeller_swept_disk_1">
       <origin xyz="-0.22981 -0.22981 0.11" rpy="0 0 0" />
       <geometry>
-        <cylinder radius="0.19685" length="0.002" />
+        <cylinder radius="0.1905" length="0.002" />
       </geometry>
       <material name="propeller_swept_disk_color_1">
         <color rgba="0.72 0.79 0.81 0.28" />
@@ -57,7 +57,7 @@
     <visual name="propeller_swept_disk_2">
       <origin xyz="-0.22981 0.22981 0.11" rpy="0 0 0" />
       <geometry>
-        <cylinder radius="0.19685" length="0.002" />
+        <cylinder radius="0.1905" length="0.002" />
       </geometry>
       <material name="propeller_swept_disk_color_2">
         <color rgba="0.72 0.79 0.81 0.28" />
@@ -78,7 +78,7 @@
     <visual name="propeller_swept_disk_3">
       <origin xyz="0.22981 -0.22981 0.11" rpy="0 0 0" />
       <geometry>
-        <cylinder radius="0.19685" length="0.002" />
+        <cylinder radius="0.1905" length="0.002" />
       </geometry>
       <material name="propeller_swept_disk_color_3">
         <color rgba="0.72 0.79 0.81 0.28" />
@@ -99,7 +99,7 @@
     <visual name="propeller_swept_disk_4">
       <origin xyz="0.22981 0.22981 0.11" rpy="0 0 0" />
       <geometry>
-        <cylinder radius="0.19685" length="0.002" />
+        <cylinder radius="0.1905" length="0.002" />
       </geometry>
       <material name="propeller_swept_disk_color_4">
         <color rgba="0.72 0.79 0.81 0.28" />

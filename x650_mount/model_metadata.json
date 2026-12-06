@@ -36,5 +36,6 @@
       0.075
     ]
   ],
+  "propeller_diameter_m": 0.381,
   "status": "simulation model; exact mount fit, component masses and thrust curve remain unverified"
 }

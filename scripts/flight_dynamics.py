@@ -80,7 +80,7 @@ class FlightController:
         self.rotor_positions = np.asarray(config['rotor_positions_m'], dtype=float)
         self.center_of_mass = np.asarray(center_of_mass_m, dtype=float)
         if curve is None:
-            raise ValueError('Measured bench thrust curve required')
+            raise ValueError('A thrust curve is required for the flight model')
         self.curve = curve
         self.max_thrust = curve.max_thrust
         hover_throttle = curve.throttle_for_force(self.mass * self.g / 4)

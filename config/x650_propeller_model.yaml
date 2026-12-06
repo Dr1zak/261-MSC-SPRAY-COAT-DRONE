@@ -1,0 +1,15 @@
+# Simulation estimate for Holybro X650's MN4014 KV330 + Gemfan 1555.
+# Holybro claims 6.3 kg takeoff mass at 70% throttle, equivalent to 1575 g
+# per rotor on a quad. The T-Motor MN4014 + 16x5.4 CF bench curve supplies
+# throttle shape and current; its thrust is scaled to this X650 anchor.
+# The 16x5.4 propeller is not the Gemfan 15x5.5 and this is not test data.
+source_curve_csv: config/mn4014_kv330_p16_22v2.csv
+output_curve_csv: config/mn4014_kv330_gemfan1555_x650_estimate_22v2.csv
+anchor_throttle: 0.70
+anchor_takeoff_mass_kg: 6.3
+motor_count: 4
+gravity_m_s2: 9.81
+bench_voltage_v: 22.2
+reaction_torque_arm_m: 0.012
+propeller_diameter_m: 0.381
+propeller_pitch_m: 0.1397

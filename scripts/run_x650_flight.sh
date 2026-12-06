@@ -6,9 +6,6 @@ if [[ ! -x "$isaac_root/python.sh" ]]; then
   echo "Isaac Python missing: $isaac_root/python.sh" >&2
   exit 2
 fi
-if [[ ! -s assets/generated/x650_asset_manifest.json ]]; then
-  ./scripts/convert_x650_model.sh
-fi
 mode=hover
 arguments=("$@")
 for ((i=0;i<${#arguments[@]};i++)); do

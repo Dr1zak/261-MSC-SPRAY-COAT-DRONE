@@ -1,6 +1,7 @@
 string path
 ---
 bool valid
+string layout_revision
 uint32 accepted
 uint32 rejected
 string diagnostic

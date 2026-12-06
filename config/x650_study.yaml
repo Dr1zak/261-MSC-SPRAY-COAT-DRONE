@@ -25,8 +25,8 @@ waypoint_tolerance_m: 0.75
 route_speed_m_s: 2.0
 design_current_limit_a: 60.0
 power_path_verified: false
-propeller_diameter_m: 0.3937 # X650 Gemfan 1555 nominal diameter; bench proxy is P15*5CF
-rotor_disk_clearance_margin_m: 0.05 # nominal adjacent disk gap is about 0.066 m
+propeller_diameter_m: 0.381 # Gemfan 1555 is 15 x 5.5 inch
+rotor_disk_clearance_margin_m: 0.05 # adjacent disk gap is about 0.079 m
 mass_components:
   - {name: x650_kit_central_mass_delta, mass_kg: 0.590, position_m: [0.0, 0.0, 0.02]}
   - {name: x650_propulsion_pod_1, mass_kg: 0.200, position_m: [-0.22981, -0.22981, 0.075]}

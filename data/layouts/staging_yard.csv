@@ -1,0 +1,9 @@
+point_id,x_m,y_m,z_m,mark_type,priority
+S001,7,5,0,dot,1
+S005,15,5,0,dot,1
+S002,23,5,0,dot,1
+S006,23,12,0,dot,1
+S003,23,19,0,dot,1
+S007,15,19,0,dot,1
+S004,7,19,0,dot,1
+S008,7,12,0,dot,1

@@ -1,0 +1,27 @@
+seed: 1
+robot_radius: 0.35
+clearance: 0.5
+grid_resolution: 0.5
+speed: 2.0
+mark_tolerance: 0.1
+max_retries: 1
+stabilization_s: 1.5
+deposition_s: 0.3
+failure_probability: 0
+deposition_sigma: 0
+bounds: [0, 60, 0, 40]
+home: [3, 3]
+default_route_method: 2opt
+route_description: Four priority marks, then an optimized perimeter and infill sweep
+site_surface: [0.35, 0.25, 0.14]
+obstacles:
+- [19, 32, 12, 26]
+- [37, 49, 12, 24]
+- [8, 15, 13, 20]
+- [38, 50, 29, 34]
+site_objects:
+- {name: PumpBuilding, style: concrete, height_m: 5.1}
+- {name: EquipmentCompound, style: equipment, height_m: 1.6}
+- {name: SpoolDepot, style: spools, height_m: 2.5}
+- {name: PowerModules, style: containers, height_m: 3.2}
+layout: data/layouts/utility_works.csv

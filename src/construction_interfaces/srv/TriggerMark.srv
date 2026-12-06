@@ -1,4 +1,5 @@
 string mission_id
+string plan_revision
 string point_id
 string attempt_id
 string mark_type

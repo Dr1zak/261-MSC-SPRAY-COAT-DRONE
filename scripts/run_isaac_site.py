@@ -2,10 +2,15 @@
 """Isaac 6.0 site with the selected imported airframe."""
 import argparse
 import json
+import os
 from pathlib import Path
 
-parser = argparse.ArgumentParser()
+from x650_asset_freshness import checked_manifest
+
+parser = argparse.ArgumentParser(allow_abbrev=False)
 parser.add_argument('--workspace', type=Path, required=True)
+parser.add_argument('--isaac-root', type=Path,
+                    default=Path(os.environ.get('ISAAC_SIM_ROOT', Path.home() / 'isaacsim')))
 parser.add_argument('--scenario', default='baseline')
 parser.add_argument('--airframe', choices=('x650','x500'), default='x650')
 parser.add_argument('--headless', action='store_true')
@@ -14,10 +19,7 @@ parser.add_argument('--no-ros-clock', action='store_true')
 args, _ = parser.parse_known_args()
 root = args.workspace.resolve()
 if args.airframe == 'x650':
-    manifest_path = root / 'assets/generated/x650_asset_manifest.json'
-    if not manifest_path.is_file():
-        raise SystemExit('Convert the X650 URDF first: ./scripts/convert_x650_model.sh')
-    record = json.loads(manifest_path.read_text())
+    record = checked_manifest(root, args.isaac_root)
 else:
     manifest_path = root / 'assets/generated/asset_manifest.json'
     record = json.loads(manifest_path.read_text()).get('isaac_import')
@@ -67,6 +69,7 @@ try:
         positions=[config['home'][0], config['home'][1],
                    0.431 if config.get('environment') == 'construction_site' else 0.281])
     stage = omni.usd.get_context().get_stage()
+    site_geometry = []
 
     def sphere(name, x, y, radius, color):
         prim = UsdGeom.Sphere.Define(stage, name)
@@ -83,6 +86,11 @@ try:
         xf.SetScale((sx, sy, sz))
         if collision:
             UsdPhysics.CollisionAPI.Apply(prim.GetPrim())
+        if name.startswith('/World/Construction/') or name.startswith('/World/Site/Obstacles/'):
+            site_geometry.append({'name': name.rsplit('/', 1)[-1], 'path': name,
+                                  'shape': 'box', 'center': [x, y, z],
+                                  'size': [sx, sy, sz], 'color': list(color),
+                                  'collision': bool(collision)})
 
     xmin, xmax, ymin, ymax = map(float, config['bounds'])
     for name, x, y, sx, sy in (
@@ -101,16 +109,48 @@ try:
         sphere('/World/Site/Targets/'+row['point_id'],float(row['x_m']),float(row['y_m']),.09,(.9,.6,.05))
     if config.get('environment') == 'construction_site':
         light.set_intensities(2500)
-        from construction_site import OBSTACLES, build, validate_flight_path
+        from construction_site import OBSTACLES, build, validate_flight_path, validate_sand_mounds
         if tuple(tuple(map(float, item)) for item in config.get('obstacles', [])) != OBSTACLES:
             raise ValueError('Construction scenario obstacle footprints differ from its USD structures')
         validate_flight_path(tuple(map(float, config['bounds'])))
-        build(stage, box)
+        validate_sand_mounds([(float(row['x_m']),float(row['y_m'])) for row in targets])
+        def record_cylinder(name, x, y, z, radius, height, color, solid):
+            site_geometry.append({'name': name.rsplit('/', 1)[-1], 'path': name,
+                                  'shape': 'cylinder', 'center': [x, y, z],
+                                  'radius': radius, 'height': height,
+                                  'color': list(color), 'collision': bool(solid)})
+        def record_terrain(name, vertices, triangles, color):
+            site_geometry.append({'name': name.rsplit('/', 1)[-1], 'path': name,
+                                  'shape': 'mesh', 'vertices': vertices,
+                                  'triangles': triangles, 'color': list(color),
+                                  'collision': True})
+        build(stage, box, record_cylinder, record_terrain)
     else:
         sphere('/World/Site/Home',*config['home'],.2,(.1,.5,.95))
-        for index,(xa,xb,ya,yb) in enumerate(config.get('obstacles',[])):
-            box(f'/World/Site/Obstacles/Obstacle_{index}',(xa+xb)/2,(ya+yb)/2,1.5,
-                xb-xa,yb-ya,3.0,(.8,.15,.15),collision=True)
+        if 'site_objects' in config:
+            from site_environment import site_objects
+
+            light.set_intensities(1100)
+            box('/World/Site/Surface', (xmin+xmax)/2, (ymin+ymax)/2, -.001,
+                xmax-xmin, ymax-ymin, .004, config['site_surface'])
+            for obj in site_objects(config):
+                if obj['shape'] == 'box':
+                    box(obj['path'], *obj['center'], *obj['size'], obj['color'],
+                        collision=obj['collision'])
+                else:
+                    cylinder = UsdGeom.Cylinder.Define(stage, obj['path'])
+                    cylinder.CreateAxisAttr(UsdGeom.Tokens.z)
+                    cylinder.CreateRadiusAttr(obj['radius'])
+                    cylinder.CreateHeightAttr(obj['height'])
+                    cylinder.CreateDisplayColorAttr([Gf.Vec3f(*obj['color'])])
+                    UsdGeom.XformCommonAPI(cylinder).SetTranslate(obj['center'])
+                    if obj['collision']:
+                        UsdPhysics.CollisionAPI.Apply(cylinder.GetPrim())
+                    site_geometry.append(obj)
+        else:
+            for index,(xa,xb,ya,yb) in enumerate(config.get('obstacles',[])):
+                box(f'/World/Site/Obstacles/Obstacle_{index}',(xa+xb)/2,(ya+yb)/2,1.5,
+                    xb-xa,yb-ya,3.0,(.8,.15,.15),collision=True)
 
     if not args.no_ros_clock:
         og.Controller.edit(
@@ -126,6 +166,10 @@ try:
 
     output = root / 'assets/generated' / f'{args.airframe}_site_{args.scenario}.usd'
     stage.GetRootLayer().Export(str(output))
+    geometry_path = root / 'assets/generated' / f'{args.airframe}_site_{args.scenario}_geometry.json'
+    geometry_path.write_text(json.dumps({'scene': str(output.relative_to(root)),
+                                         'bounds': config['bounds'],
+                                         'objects': site_geometry}, indent=2) + '\n')
     print(f'Saved Isaac site scene: {output}; targets={len(targets)}; robot={usd_path}', flush=True)
     print('Physics preview only: no thrust controller or autonomous mission is connected.')
     SimulationManager.set_physics_dt(1.0/60.0)

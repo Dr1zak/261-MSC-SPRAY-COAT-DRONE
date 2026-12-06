@@ -13,7 +13,7 @@ This document records the earlier X650 dynamics study, which used an X500 import
 
 The X650 full-kit mass replaces the X500's modeled 0.610 kg frame and its separate flight hardware estimate. In the earlier `config/x650_study.yaml` proxy, an X500 base link was a dynamics container with 0.590 kg added centrally and 0.200 kg at each new rotor position. The 0.200 kg pod value is an inertia distribution estimate (T-Motor lists 171 g for each MN4014 including cables), not a part-level weighing. A 0.750 kg battery was added centrally and the X500 risers hidden. The current X650 URDF embeds that 2.000 kg kit distribution and a separate 0.750 kg battery link, and excludes the X500 risers entirely.
 
-The older visual overlay in `assets/generated/x650_study_site.usd` hides the X500 frame mesh and draws 650 mm-class arms, motor pods and 15.5-inch propeller disks. Its underlying X500 frame collision proxies remain. The current `assets/generated/x650_site_construction_site.usd` instead references the dedicated X650 URDF and STEP-derived frame visual with X650-specific collision proxies. Both retain the supplied payload/mount geometry. Neither is an X650 assembly or landing-gear fit signoff. The site route check uses a 0.7 m horizontal structure margin.
+The older visual overlay in `assets/generated/x650_study_site.usd` hides the X500 frame mesh and draws 650 mm-class arms and motor pods. Its previously generated disks used an incorrect 15.5-inch interpretation of `1555`; the current study config and dedicated X650 URDF use the correct 15-inch diameter. The overlay's underlying X500 frame collision proxies remain. The current `assets/generated/x650_site_construction_site.usd` references the dedicated X650 URDF and STEP-derived frame visual with X650-specific collision proxies. Both retain the supplied payload/mount geometry. The site route check uses a 0.7 m horizontal structure margin.
 
 ### X650 CAD screening
 
@@ -35,7 +35,7 @@ The corrected 4.63216 kg study passed the 8 s hover and 110 s construction-site 
 
 ## Remaining installation and validation work
 
-1. Obtain the actual 6S battery dimensions. Place the sprayer solids in the X650 assembly, perform exact interference and tolerance checks, and redesign the bridge or clamps wherever needed. Qualify the X650 skid attachment and landing loads. Check 15.5-inch swept disks and cable routing throughout flex and landing deflection.
+1. For any later physical design study, obtain the actual 6S battery dimensions, place the sprayer solids in the X650 assembly, and check 15-inch swept disks and cable routing. The current project only uses the simulation assembly.
 2. Select and install a power path with continuous and peak ratings covering measured mission current, including the PM02 lead or a compatible alternative; verify Pixhawk power-module interface and protection. The X500 4S ESCs and battery are not part of this design.
 3. Weigh the assembled aircraft with full and empty cans and battery; measure CG and inertias or estimate them from verified CAD. Replace the study mass distribution and the X500 payload attachment geometry.
 4. Bench-test each installed MN4014/Gemfan/ESC combination at representative 6S voltages. Record thrust, reaction torque, current, RPM and temperature. Replace the proxy curve, torque assumption and motor lag estimate.

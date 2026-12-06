@@ -1,5 +1,6 @@
 string mission_id
 string route_method
+string plan_revision
 ---
 bool success
 string terminal_reason

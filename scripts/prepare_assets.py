@@ -24,7 +24,9 @@ def digest(path):
 
 
 def product_labels(path):
-    return set(re.findall(r"PRODUCT\('([^']*)'",path.read_text(errors='replace')))
+    pattern = re.compile(r"PRODUCT\('([^']*)'")
+    with path.open(encoding='utf-8', errors='replace') as stream:
+        return {label for line in stream for label in pattern.findall(line)}
 
 
 def main():

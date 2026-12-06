@@ -13,6 +13,7 @@ import math
 import random
 import sys
 from dataclasses import asdict, dataclass
+from itertools import accumulate
 from pathlib import Path
 
 import yaml
@@ -94,22 +95,39 @@ class GridPlanner:
     def __init__(self, bounds, obstacles, radius, clearance, resolution):
         self.bounds, self.resolution = bounds, resolution
         pad = radius + clearance
-        self.boundary_pad = pad
+        self.safe_bounds = (bounds[0]+pad, bounds[1]-pad, bounds[2]+pad, bounds[3]-pad)
         self.obstacles = [(a-pad, b+pad, c-pad, d+pad) for a,b,c,d in obstacles]
         self.nx = math.floor((bounds[1]-bounds[0])/resolution)+1
         self.ny = math.floor((bounds[3]-bounds[2])/resolution)+1
         self.cache = {}
+        self.distance_cache = {}
+        self.edge_cache = {}
 
     def free(self, p):
-        b = self.bounds
-        pad = self.boundary_pad
-        return (b[0]+pad <= p[0] <= b[1]-pad and b[2]+pad <= p[1] <= b[3]-pad
-                and not any(xmin <= p[0] <= xmax and ymin <= p[1] <= ymax
-                            for xmin,xmax,ymin,ymax in self.obstacles))
+        return (inside(p, self.safe_bounds)
+                and not any(inside(p, obstacle) for obstacle in self.obstacles))
 
     def segment_free(self, a, b):
-        n = max(1, math.ceil(math.dist(a,b)/(self.resolution/3)))
-        return all(self.free((a[0]+(b[0]-a[0])*i/n, a[1]+(b[1]-a[1])*i/n)) for i in range(n+1))
+        # Inset bounds are convex; only the endpoints need a bounds check.
+        if not inside(a, self.safe_bounds) or not inside(b, self.safe_bounds):
+            return False
+        if (b[0], b[1]) < (a[0], a[1]):
+            a, b = b, a
+        dx, dy = b[0]-a[0], b[1]-a[1]
+        for xmin, xmax, ymin, ymax in self.obstacles:
+            if (b[0] < xmin or a[0] > xmax or
+                    max(a[1], b[1]) < ymin or min(a[1], b[1]) > ymax):
+                continue
+            # Clip the parameter interval to both closed obstacle slabs.
+            enter, leave = 0.0, 1.0
+            for start, delta, low, high in ((a[0], dx, xmin, xmax), (a[1], dy, ymin, ymax)):
+                if delta:
+                    t0, t1 = (low-start)/delta, (high-start)/delta
+                    enter = max(enter, min(t0, t1))
+                    leave = min(leave, max(t0, t1))
+            if enter <= leave:
+                return False
+        return True
 
     def path(self, start, goal):
         start, goal = tuple(start), tuple(goal)
@@ -132,6 +150,7 @@ class GridPlanner:
             _, g, node = heapq.heappop(queue)
             if g > cost[node]+1e-9:
                 continue
+            node_pos = pos(node)
             if node == dest:
                 cells = [node]
                 while cells[-1] != source:
@@ -154,23 +173,64 @@ class GridPlanner:
                 nxt=(node[0]+dx,node[1]+dy)
                 if not (0 <= nxt[0] < self.nx and 0 <= nxt[1] < self.ny):
                     continue
-                if not self.segment_free(pos(node),pos(nxt)):
+                edge = (node, nxt) if node < nxt else (nxt, node)
+                nxt_pos = pos(nxt)
+                if edge not in self.edge_cache:
+                    self.edge_cache[edge] = self.segment_free(node_pos, nxt_pos)
+                if not self.edge_cache[edge]:
                     continue
                 ng=g+math.hypot(dx,dy)*self.resolution
                 if ng+1e-9<cost.get(nxt,math.inf):
                     cost[nxt]=ng; parent[nxt]=node
-                    heapq.heappush(queue,(ng+math.dist(pos(nxt),goal),ng,nxt))
+                    heapq.heappush(queue,(ng+math.dist(nxt_pos,goal),ng,nxt))
         self.cache[key]=None
         return None
 
     def distance(self, a, b):
-        p=self.path(a,b)
-        return math.inf if p is None else sum(math.dist(x,y) for x,y in zip(p,p[1:]))
+        # 2-opt compares the same directed legs repeatedly, including clear ones.
+        key = (tuple(a), tuple(b))
+        if key not in self.distance_cache:
+            path = self.path(*key)
+            self.distance_cache[key] = (math.inf if path is None else
+                                        sum(math.dist(x,y) for x,y in zip(path,path[1:])))
+        return self.distance_cache[key]
 
 
 def route_cost(points, home, planner):
     locations=[tuple(home)]+[p.xy for p in points]+[tuple(home)]
     return sum(planner.distance(a,b) for a,b in zip(locations,locations[1:]))
+
+
+def _two_opt(ordered, prefix, home, distance):
+    fixed = [home] + [p.xy for p in prefix]
+    fixed_cost = sum(distance(a, b) for a, b in zip(fixed, fixed[1:]))
+    if len(ordered) < 2 or not math.isfinite(fixed_cost):
+        return
+
+    def leg_costs():
+        xy = [fixed[-1]] + [p.xy for p in ordered] + [home]
+        forward = [distance(a, b) for a, b in zip(xy, xy[1:])]
+        backward = [distance(b.xy, a.xy) for a, b in zip(ordered, ordered[1:])]
+        left = list(accumulate(forward, initial=fixed_cost))
+        right = list(accumulate(reversed(forward), initial=0))[::-1]
+        return xy, backward, left, right
+
+    xy, backward, left, right = leg_costs()
+    improved = True
+    while improved:
+        improved = False
+        for i in range(len(ordered)-1):
+            reversed_cost = 0
+            for j in range(i+1, len(ordered)):
+                reversed_cost += backward[j-1]
+                # Reversing the slice changes both joins and every internal leg's direction.
+                after = (left[i] + distance(xy[i], xy[j+1]) + reversed_cost
+                         + distance(xy[i+1], xy[j+2]) + right[j+2])
+                if after + 1e-8 < left[-1]:
+                    ordered[i:j+1] = reversed(ordered[i:j+1])
+                    improved = True
+                    xy, backward, left, right = leg_costs()
+                    reversed_cost = sum(backward[i:j])
 
 
 def route(points, home, planner, method='2opt'):
@@ -188,16 +248,7 @@ def route(points, home, planner, method='2opt'):
                 chosen=min(remaining,key=lambda p:(planner.distance(current,p.xy),p.point_id))
                 remaining.remove(chosen); ordered.append(chosen); current=chosen.xy
             if method=='2opt':
-                improved=True
-                while improved:
-                    improved=False
-                    for i in range(len(ordered)-1):
-                        for j in range(i+1,len(ordered)):
-                            candidate=ordered[:i]+list(reversed(ordered[i:j+1]))+ordered[j+1:]
-                            before=route_cost(result+ordered,home,planner)
-                            after=route_cost(result+candidate,home,planner)
-                            if after+1e-8<before:
-                                ordered=candidate; improved=True
+                _two_opt(ordered, result, tuple(home), planner.distance)
         result.extend(ordered)
         if ordered: current=ordered[-1].xy
     return result

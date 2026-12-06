@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="operator-token" content="__OPERATOR_TOKEN__">
+  <title>X650 Operator Console · KFUPM Construction Autonomy</title>
+  <meta name="description" content="Local operator dashboard for the X650 ROS 2 and Isaac Sim construction marking simulation.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/assets/style.css">
+  <script defer src="/assets/app.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" aria-label="Primary navigation">
+      <div class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <div class="sidebar-rule"></div>
+      <a class="nav-icon active" href="#mission" aria-label="Mission dashboard" title="Mission dashboard">⌖</a>
+      <a class="nav-icon" href="#run-history" aria-label="Run history" title="Run history">▤</a>
+      <a class="nav-icon" href="#system-notes" aria-label="System notes" title="System notes">⚙</a>
+      <div class="sidebar-spacer"></div>
+      <div class="sidebar-letter" title="Simulation only">S</div>
+    </aside>
+
+    <main class="main" id="mission">
+      <header class="topbar">
+        <div class="identity">
+          <div class="eyebrow">KFUPM / CONSTRUCTION AUTONOMY LAB</div>
+          <h1>X650 Operator Console <span class="beta">POC</span></h1>
+          <p>ROS 2 mission control · NVIDIA Isaac Sim environment</p>
+        </div>
+        <div class="topbar-right">
+          <div class="connection"><span class="connection-dot"></span> LOCAL SIMULATION</div>
+          <div id="wall-clock" class="wall-clock" aria-label="Local time">--:--:--</div>
+        </div>
+      </header>
+
+      <section class="hero-grid">
+        <div class="panel mission-panel">
+          <div class="panel-heading">
+            <div><div class="section-kicker">MISSION CONTROL</div><h2>Flight operations</h2></div>
+            <div id="state-badge" class="state-badge idle"><span class="pulse-dot"></span><span>IDLE</span></div>
+          </div>
+          <div class="mission-form">
+            <label for="scenario">Simulation scenario</label>
+            <select id="scenario" name="scenario"></select>
+            <div id="scenario-detail" class="field-hint">Select a scenario to inspect its site and targets.</div>
+            <div class="form-row">
+              <div><label for="route">Route strategy</label><select id="route" name="route"><option value="2opt">2-opt optimized</option><option value="nearest">Nearest neighbor</option><option value="original">Original order</option></select></div>
+              <div><label for="seed">Random seed</label><input id="seed" type="number" min="1" max="1000000" step="1" value="1"></div>
+            </div>
+            <label class="check-row" for="headless"><input id="headless" type="checkbox" checked><span>Run Isaac headless <small>Recommended on this workstation</small></span></label>
+            <label class="check-row" for="camera-enabled"><input id="camera-enabled" type="checkbox"><span>Capture Isaac camera <small>Rendered frames; higher GPU load</small></span></label>
+            <button id="start-btn" class="primary-btn" type="button"><span class="button-glyph">▶</span> Start simulation</button>
+            <div class="action-row">
+              <button id="cancel-btn" class="secondary-btn" type="button" disabled>↶ Return &amp; land</button>
+              <button id="stop-btn" class="danger-btn" type="button" disabled>■ Stop simulation</button>
+            </div>
+          </div>
+          <div class="mission-meta">
+            <div><span>MISSION ID</span><strong id="mission-id">No active mission</strong></div>
+            <div><span>SIMULATION CLOCK</span><strong id="sim-clock">00:00</strong></div>
+          </div>
+        </div>
+
+        <div class="panel overview-panel">
+          <div class="panel-heading">
+            <div><div class="section-kicker">SITE OVERVIEW</div><h2>3D operational map</h2></div>
+            <span id="map-scenario" class="map-tag">CONSTRUCTION SITE</span>
+          </div>
+          <div class="map-wrap three-d">
+            <div class="map-corner top-left">3D SITE VIEW</div>
+            <canvas id="site-map" role="img" tabindex="0" aria-label="Interactive 3D construction site with raised obstacles, targets, ground track, and drone altitude; drag to orbit, scroll to zoom"></canvas>
+            <div class="map-controls"><button id="view-top" type="button" title="Look down on the site">Top view</button><button id="view-reset" type="button" title="Reset orbit and zoom">Reset view</button></div>
+            <div class="map-corner bottom-right">DRAG TO ORBIT · SCROLL TO ZOOM</div>
+          </div>
+          <div class="map-legend"><span><i class="legend-dot target"></i> Target</span><span><i class="legend-dot marked"></i> Marked</span><span><i class="legend-dot exclusion"></i> Structure</span><span><i class="legend-dot sand"></i> Sand terrain</span><span><i class="legend-line"></i> Ground track</span><span><i class="legend-dot aircraft"></i> X650</span></div>
+        </div>
+      </section>
+
+      <section class="feature-grid" aria-label="Mission inspection">
+        <div class="panel replay-panel">
+          <div class="panel-heading"><div><div class="section-kicker">MISSION REPLAY</div><h2>Review a completed flight</h2></div><button id="replay-exit" type="button" hidden>Return to live</button></div>
+          <div id="replay-empty" class="feature-note">Choose Replay from a recent report below.</div>
+          <div id="replay-controls" hidden>
+            <div class="replay-actions"><button id="replay-play" type="button">▶ Play</button><select id="replay-speed" aria-label="Replay speed"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select><span id="replay-time">00:00 / 00:00</span></div>
+            <input id="replay-scrub" type="range" min="0" max="1000" value="0" aria-label="Replay timeline">
+            <div id="replay-caption" class="feature-note"></div>
+          </div>
+        </div>
+        <div class="panel camera-panel">
+          <div class="panel-heading"><div><div class="section-kicker">ISAAC CAMERA</div><h2>Rendered site view</h2></div><span id="camera-state" class="camera-state">OFF</span></div>
+          <div class="camera-frame"><img id="isaac-camera" alt="Latest rendered construction site frame from Isaac Sim" hidden><div id="camera-placeholder">Enable Capture Isaac camera before starting a mission to see rendered frames here.</div></div>
+        </div>
+        <div class="panel deposits-panel">
+          <div class="panel-heading"><div><div class="section-kicker">SPRAY RESULTS</div><h2>Ground deposits</h2></div><span id="deposit-count" class="camera-state">0 EVENTS</span></div>
+          <div id="deposit-list" class="deposit-list"><div class="feature-note">Deposit locations, footprint radii, and mark errors appear during a run or replay.</div></div>
+        </div>
+      </section>
+
+      <section class="metrics-grid" aria-label="Live telemetry">
+        <div class="metric-card"><div class="metric-label">TARGETS MARKED</div><div class="metric-value"><span id="targets-marked">0</span><small id="targets-total">/ 8</small></div><div id="progress-track" class="progress-track"><span></span></div><p>Verified ground deposits</p></div>
+        <div class="metric-card"><div class="metric-label">BATTERY STATE</div><div class="metric-value"><span id="battery-soc">—</span><small>%</small></div><div id="battery-track" class="progress-track battery"><span></span></div><p><span id="battery-voltage">— V</span> · <span id="battery-current">— A</span></p></div>
+        <div class="metric-card"><div class="metric-label">ALTITUDE</div><div class="metric-value"><span id="altitude">—</span><small>m</small></div><div class="metric-mini"><span>POSITION</span><strong id="position">—, —</strong></div></div>
+        <div class="metric-card"><div class="metric-label">DISTANCE FLOWN</div><div class="metric-value"><span id="distance">—</span><small>m</small></div><div class="metric-mini"><span>ROTOR LOAD</span><strong id="throttle">— %</strong></div></div>
+      </section>
+
+      <section class="lower-grid">
+        <div class="panel activity-panel">
+          <div class="panel-heading"><div><div class="section-kicker">EVENT STREAM</div><h2>Mission activity</h2></div><span class="live-label"><span></span>LIVE</span></div>
+          <ol id="events" class="events"><li class="empty-event">Launch a simulation to see mission events.</li></ol>
+        </div>
+        <div class="panel result-panel" id="run-history">
+          <div class="panel-heading"><div><div class="section-kicker">AFTER ACTION</div><h2>Latest result</h2></div></div>
+          <div id="result-summary" class="result-summary"><div class="result-placeholder">Mission results will appear here after the vehicle lands or the run ends.</div></div>
+          <div class="history-heading">RECENT REPORTS</div>
+          <div id="report-list" class="report-list"><div class="history-empty">Loading reports…</div></div>
+        </div>
+      </section>
+      <footer id="system-notes"><span>SIMULATION ONLY · X650 AIRFRAME · ROS 2 JAZZY · ISAAC SIM 6.0</span><span>Local operator proof of concept · No physical hardware is commanded</span></footer>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

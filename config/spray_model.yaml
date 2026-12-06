@@ -1,0 +1,11 @@
+# Aerosol can depressed by a solenoid. Simulation parameters only; measure the
+# installed can, solenoid travel, pulse response, nozzle and fluid.
+flow_ml_s: 1.2
+pulse_s: 0.35
+open_delay_s: 0.08
+downward_speed_m_s: 4.0
+cone_half_angle_deg: 5.0
+minimum_radius_m: 0.015
+reservoir_ml: 100.0
+nozzle_offset_m: [0.075, -0.01972409, -0.240]
+wind_m_s: [0.0, 0.0]

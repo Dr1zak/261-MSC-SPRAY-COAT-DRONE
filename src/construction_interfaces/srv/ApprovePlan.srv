@@ -1,0 +1,7 @@
+string layout_revision
+string route_method
+string mission_id
+---
+bool approved
+string plan_revision
+string reason

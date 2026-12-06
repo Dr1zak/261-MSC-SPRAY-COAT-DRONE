@@ -65,3 +65,11 @@ def test_x650_native_urdf_uses_cad_frame_and_its_own_mass_budget():
     assert (urdf.parent / frame_mesh.get('filename')).is_file()
     assert np.isclose(urdf_mass_kg(urdf), 4.63216208085)
     assert not config.get('mass_components')  # included in the imported URDF
+    curve = ThrustCurve(ROOT/config['thrust_curve_csv'], config['max_continuous_throttle'])
+    assert np.isclose(4*curve.force(.70)/config['gravity_m_s2'], 6.3, atol=.001)
+    assert np.isclose(config['propeller_diameter_m'], .381)
+    disks = [visual.find('./geometry/cylinder') for visual in
+             tree.findall("./link[@name='base_link']/visual")
+             if visual.get('name', '').startswith('propeller_swept_disk_')]
+    assert len(disks) == 4
+    assert all(np.isclose(float(disk.get('radius')), .381/2) for disk in disks)

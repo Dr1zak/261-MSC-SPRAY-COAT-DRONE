@@ -11,8 +11,5 @@ arguments=("$@")
 for ((i=0;i<${#arguments[@]};i++)); do
   if [[ "${arguments[i]}" == --airframe ]]; then airframe="${arguments[i+1]}"; fi
 done
-if [[ "$airframe" == x650 && ! -s assets/generated/x650_asset_manifest.json ]]; then
-  ./scripts/convert_x650_model.sh
-fi
 ./scripts/run_isaac_scene.sh --airframe "$airframe" --scenario construction_site --headless --frames 0 --no-ros-clock
 "$isaac_root/python.sh" scripts/animate_construction_flight.py --workspace "$PWD" "$@"

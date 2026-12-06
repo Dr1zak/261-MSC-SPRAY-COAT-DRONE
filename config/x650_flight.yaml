@@ -11,9 +11,9 @@ rotor_positions_m:
   - [ 0.22981, -0.22981, 0.075]
   - [ 0.22981,  0.22981, 0.075]
 rotor_spin_signs: [1, -1, -1, 1]
-thrust_curve_csv: config/mn4014_kv330_p15_22v2.csv
+thrust_curve_csv: config/mn4014_kv330_gemfan1555_x650_estimate_22v2.csv
 bench_voltage_v: 22.2
-reaction_torque_basis: assumed_0.012_m_per_n
+reaction_torque_basis: assumed_0.012_m_per_n_on_x650_estimate
 max_continuous_throttle: 0.85
 motor_time_constant_s: 0.06
 position_kp_s2: [0.7, 0.7, 1.8]
@@ -27,5 +27,5 @@ waypoint_tolerance_m: 0.75
 route_speed_m_s: 2.0
 design_current_limit_a: 60.0
 power_path_verified: false
-propeller_diameter_m: 0.3937 # X650 Gemfan 1555 nominal diameter; bench proxy is P15*5CF
-rotor_disk_clearance_margin_m: 0.05 # nominal adjacent disk gap is about 0.066 m
+propeller_diameter_m: 0.381 # Gemfan 1555 is 15 x 5.5 inch, not 15.5 inch
+rotor_disk_clearance_margin_m: 0.05 # adjacent disk gap is about 0.079 m

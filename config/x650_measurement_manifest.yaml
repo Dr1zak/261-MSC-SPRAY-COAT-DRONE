@@ -1,0 +1,32 @@
+# Fill only from measurements and selected installed hardware. Null means unknown.
+installed_propeller_id: Gemfan1555
+measured_full_takeoff_mass_kg: null
+measured_empty_takeoff_mass_kg: null
+measured_motor_time_constant_s: null
+measured_avionics_current_a: null
+spray_hardware_manifest: config/x650_spray_hardware.yaml
+bench_test_voltage_v: 21.0
+bench_voltage_tolerance_v: 0.3
+motor_ids: [M1, M2, M3, M4]
+battery:
+  measured_capacity_ah: null
+  continuous_current_rating_a: null
+  measured_mass_kg: null
+power_path:
+  pdb_continuous_rating_a: 60.0
+  supplied_pm02_lead_continuous_rating_a: 30.0
+  supplied_pm02_lead_in_path: true
+  installed_main_lead_continuous_rating_a: null
+  installed_connector_continuous_rating_a: null
+  installed_protection_continuous_rating_a: null
+  installed_power_module_continuous_rating_a: null
+thresholds:
+  hover_throttle_limit: 0.70
+  continuous_throttle_limit: 0.85
+  thrust_reserve_fraction: 0.05
+  electrical_margin_fraction: 0.20
+  min_loaded_cell_voltage_v: 3.50
+  max_pack_temperature_c: 60.0
+  max_motor_temperature_c: 80.0
+  minimum_discharge_test_duration_s: 180.0
+  final_capacity_reserve_fraction: 0.20

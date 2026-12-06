@@ -12,10 +12,18 @@ arguments=("$@")
 for ((i=0;i<${#arguments[@]};i++)); do
   if [[ "${arguments[i]}" == --scenario ]]; then scenario="${arguments[i+1]}"; fi
   if [[ "${arguments[i]}" == --airframe ]]; then airframe="${arguments[i+1]}"; fi
+  if [[ "${arguments[i]}" == --scenario=* ]]; then scenario="${arguments[i]#*=}"; fi
+  if [[ "${arguments[i]}" == --airframe=* ]]; then airframe="${arguments[i]#*=}"; fi
 done
+if [[ "$airframe" == x650 ]]; then
+  manifest=assets/generated/x650_asset_manifest.json
+  if [[ ! -e "$manifest" && ! -L "$manifest" ]]; then
+    ./scripts/convert_x650_model.sh
+  fi
+fi
 stamp="$(mktemp)"
 trap 'rm -f "$stamp"' EXIT
-"$isaac_root/python.sh" scripts/run_isaac_site.py --workspace "$PWD" "$@"
+"$isaac_root/python.sh" scripts/run_isaac_site.py --workspace "$PWD" "$@" --isaac-root "$isaac_root"
 scene="assets/generated/${airframe}_site_${scenario}.usd"
 if [[ ! -s "$scene" || ! "$scene" -nt "$stamp" ]]; then
   echo "Isaac did not produce a fresh site scene: $scene" >&2

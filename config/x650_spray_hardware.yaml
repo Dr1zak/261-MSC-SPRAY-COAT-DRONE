@@ -1,0 +1,24 @@
+# Actual actuator: a solenoid depresses the aerosol can button.
+# Null fields are deliberately unknown; do not substitute the old CAD servo.
+actuator_type: aerosol_can_solenoid
+solenoid_model: null
+coil_voltage_v: null
+coil_current_a: null
+coil_mass_kg: null
+stroke_mm: null
+force_at_required_stroke_n: null
+button_force_n: null
+driver_model: null
+driver_continuous_current_rating_a: null
+driver_command_interface: null
+flyback_protection_confirmed: false
+normally_off_on_reset_confirmed: false
+measured_open_delay_s: null
+measured_close_delay_s: null
+measured_flow_ml_s: null
+measured_full_can_mass_kg: null
+measured_empty_can_mass_kg: null
+measured_pulse_test_count: null
+# The inherited URDF can_trigger joint only depicts button motion in Isaac.
+# Its DS3240-shaped geometry and inertia are not confirmed installed hardware.
+cad_trigger_joint_is_visual_proxy: true

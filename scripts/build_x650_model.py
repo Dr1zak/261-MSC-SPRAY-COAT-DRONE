@@ -12,12 +12,15 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import numpy as np
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'x500_mount_v6/urdf/x500_v2_sprayer.urdf'
 DEST = ROOT / 'x650_mount/urdf/x650_sprayer.urdf'
 MESH_DIR = DEST.parent.parent / 'meshes'
 FRAME = MESH_DIR / 'x650_frame.stl'
+FLIGHT_CONFIG = yaml.safe_load((ROOT/'config/x650_flight.yaml').read_text())
+PROPELLER_DIAMETER_M = float(FLIGHT_CONFIG['propeller_diameter_m'])
 if not FRAME.is_file() or FRAME.stat().st_size == 0:
     raise SystemExit('Export the X650 STEP frame first with scripts/export_x650_frame.py')
 
@@ -87,7 +90,7 @@ for index, (x,y,z) in enumerate(rotors, 1):
     collision(f'x650_motor_{index}', 'cylinder', (.024, .05), (x,y,z))
     prop = ET.SubElement(base, 'visual', name=f'propeller_swept_disk_{index}')
     origin(prop, (x,y,z+.035))
-    geometry(prop, 'cylinder', (.3937/2, .002))
+    geometry(prop, 'cylinder', (PROPELLER_DIAMETER_M/2, .002))
     color = ET.SubElement(prop, 'material', name=f'propeller_swept_disk_color_{index}')
     ET.SubElement(color, 'color', rgba='0.72 0.79 0.81 0.28')
 for index, y in enumerate((-.03,.03), 1):
@@ -164,6 +167,7 @@ metadata = {
     'payload_mass_kg': payload_mass,
     'modeled_total_mass_kg': base_mass+.750+payload_mass,
     'rotor_positions_m': rotors,
+    'propeller_diameter_m': PROPELLER_DIAMETER_M,
     'status': 'simulation model; exact mount fit, component masses and thrust curve remain unverified',
 }
 (DEST.parent.parent/'model_metadata.json').write_text(json.dumps(metadata,indent=2)+'\n')

@@ -1,0 +1,14 @@
+# Simulation profile: nominal 6S 5200 mAh pack and simple voltage sag.
+capacity_ah: 5.2
+series_cells: 6
+pack_resistance_ohm: 0.09
+initial_soc: 1.0
+reserve_soc: 0.2
+avionics_current_a: 2.0
+solenoid_active_current_a: 1.0
+ocv_per_cell:
+  - [0.0, 3.50]
+  - [0.2, 3.72]
+  - [0.5, 3.85]
+  - [0.8, 4.00]
+  - [1.0, 4.20]
