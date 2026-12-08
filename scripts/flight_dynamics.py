@@ -74,7 +74,7 @@ def allocation_matrix(rotor_positions, spin_signs, yaw_reaction):
 
 
 class FlightController:
-    def __init__(self, config, mass_kg, center_of_mass_m=(0, 0, 0), curve=None):
+    def __init__(self, config, mass_kg, center_of_mass_m=(0, 0, 0), curve=None, *, hold_integral=False):
         self.mass = float(mass_kg)
         self.g = float(config['gravity_m_s2'])
         self.rotor_positions = np.asarray(config['rotor_positions_m'], dtype=float)
@@ -99,6 +99,8 @@ class FlightController:
         if self.mass <= 0 or self.mass * self.g >= 4 * self.max_thrust:
             raise ValueError('Modeled drone cannot hover within configured thrust limit')
         self.motors = np.full(4, hover_throttle)
+        self.hold_integral = hold_integral
+        self.hold_correction = np.zeros(2)
 
     def command(self, position, quaternion_wxyz, velocity, angular_velocity_world, target, dt,
                 max_horizontal_speed=None):
@@ -113,6 +115,15 @@ class FlightController:
             if speed > max_horizontal_speed:
                 desired_velocity *= max_horizontal_speed / speed
             desired_acc[:2] = self.kd[:2] * (desired_velocity - vel[:2])
+        if self.hold_integral:
+            error_xy = target[:2] - pos[:2]
+            # Learn the disturbance only near a hold; retain it through transit without winding up.
+            if np.linalg.norm(error_xy) < .35 and np.linalg.norm(vel[:2]) < .35:
+                self.hold_correction += .32 * error_xy * dt
+                limit = np.linalg.norm(self.hold_correction)
+                if limit > .30:
+                    self.hold_correction *= .30 / limit
+            desired_acc[:2] += self.hold_correction
         horizontal = np.linalg.norm(desired_acc[:2])
         if horizontal > self.max_hacc:
             desired_acc[:2] *= self.max_hacc / horizontal

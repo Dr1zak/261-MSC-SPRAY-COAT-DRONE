@@ -1,0 +1,11 @@
+# Light-wind sensitivity case, not a measured weather or sensor profile.
+seed: 27
+mean_wind_m_s: [1.35, 0.35, 0.0]
+gust_sigma_m_s: 0.24
+gust_time_s: 2.0
+position_sigma_m: 0.010
+position_bias_m: [0.012, -0.008, 0.006]
+velocity_sigma_m_s: 0.022
+sensor_time_s: 0.22
+airframe_drag_area_m2: 0.065
+spray_dropout_probability: 0.12

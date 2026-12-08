@@ -100,3 +100,65 @@ PYTHONPATH="${usd_lib[0]}" LD_LIBRARY_PATH="${usd_lib[0]}bin:${LD_LIBRARY_PATH:-
 - If ROS packages fail to build, source Jazzy first and run `rosdep install` as above.
 - `run_demo.sh --backend test` is an algorithm check only. The integrated physics path has a saved RViz configuration at `config/construction.rviz`.
 - ROS–Isaac fault scenarios live under `config/scenarios/ros_*.yaml`; the deterministic backend still rejects localization and navigation fault fields.
+
+### Force-driven marking from a waypoint plan
+
+```bash
+bash scripts/run_x650_flight.sh --mode mark --headless --plan data/layouts/construction_site.csv
+```
+
+Use `--scene` to select the generated industrial yard if available. On the local machine with the
+Isaac compatibility launcher, the equivalent command for that yard is:
+
+```bash
+~/.local/bin/spray-coat-isaac scripts/run_thrust_flight.py --mode mark --headless \
+  --scene assets/generated/industrial_yard_realistic/industrial_yard_realistic.usda \
+  --plan /path/to/waypoints.csv
+```
+
+The plan must have `x_m,y_m` columns in site meters. An optional `point_id` or `waypoint`
+column labels each row; row order is visit order by default. Add `--route-order 2opt`
+only if the points can be reordered. It uses obstacle-aware leg distances and keeps
+the input order if no shorter plan is found. Each row means a dot, not a transit-only
+waypoint. A `z_m` column from another plan is not used to set spray height: the nozzle
+height is measured above the PhysX surface hit under each target. The planner checks the
+target, every connecting leg, and the home route against the site's obstacle footprints.
+
+Marking mode learns a bounded horizontal acceleration correction from position error
+near a hold. It keeps the learned correction during transit without integrating
+large transit errors. This reduces steady offset from wind without relaxing the
+spray or landing gates or feeding true wind into the controller.
+
+The force-driven X650 stabilizes above each target, descends to bring the nozzle about
+0.5 m above the surface, and emits simulated droplets only while steady and aligned.
+Droplets integrate gravity and drag and leave visible spots where their trajectories hit
+an eligible PhysX surface. The report verifies the spot centroid and spread before
+counting a mark. The aircraft climbs between targets and returns to its home pad to land.
+The cruise arrival is checked by the full hover-stability gate rather than by two
+consecutive holds. A hover or descent timeout triggers one climb-and-retry at that
+target. A repeated timeout returns to the pad if a clear route exists. A missed mark
+or recovery abort remains a failed mission even if the landing succeeds.
+
+Every completed run writes a unique directory under `reports/marking_*/` with telemetry,
+a JSON report with phase timings, recovery events, and planned visit order, and
+`paint_marks.usda`, an overlay showing the deposited spots. The model
+does not simulate fluid splashing, rotor wash, or adhesion, and is not a real-flight or
+ROS mission controller. The yard's audio timing is authored for its original preview animation.
+
+#### Wind, estimation noise and intermittent spray
+
+Add `--disturbances config/x650_marking_disturbances.yaml` to either marking command.
+Omit it to repeat the original ideal run with the same waypoint plan. The supplied
+light-wind case uses a shared mean wind and time-correlated gusts. Relative wind
+produces quadratic drag on the aircraft and changes the droplet trajectories.
+The controller and spray gate receive biased, time-correlated position and
+velocity estimates; obstacle checks, physical landing and recorded impacts use simulator truth.
+Each spray command tick can lose its emission independently. While alignment holds,
+the burst can extend from 0.40 s to at most 0.60 s to top up toward the original dose.
+Marks still have to pass the geometric verification criteria.
+
+The report records the entire profile and per-mark emission and dropout counts.
+Disturbed telemetry adds wind, force, and estimated position and velocity alongside the true values.
+Change the seed for repeated trials, or vary individual YAML settings to isolate effects.
+The coefficients are sensitivity-test assumptions: wind is spatially uniform, no rotor wash
+is modelled, and estimation errors and nozzle interruptions are not calibrated hardware data.

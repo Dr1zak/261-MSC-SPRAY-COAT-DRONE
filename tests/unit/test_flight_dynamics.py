@@ -73,3 +73,14 @@ def test_x650_native_urdf_uses_cad_frame_and_its_own_mass_budget():
              if visual.get('name', '').startswith('propeller_swept_disk_')]
     assert len(disks) == 4
     assert all(np.isclose(float(disk.get('radius')), .381/2) for disk in disks)
+
+
+def test_xy_hold_integral_is_bounded_and_does_not_learn_during_transit():
+    config = yaml.safe_load((ROOT / 'config/x650_flight.yaml').read_text())
+    curve = ThrustCurve(ROOT / config['thrust_curve_csv'], config['max_continuous_throttle'])
+    controller = FlightController(config, 4.63, curve=curve, hold_integral=True)
+    for _ in range(200):
+        controller.command([.2, 0, 3], [1, 0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 3], .1)
+    assert np.allclose(controller.hold_correction, [-.30, 0])
+    controller.command([.2, 0, 3], [1, 0, 0, 0], [0, 0, 0], [0, 0, 0], [25, 4, 3], .1)
+    assert np.allclose(controller.hold_correction, [-.30, 0])

@@ -18,6 +18,9 @@ max_continuous_throttle: 0.85
 motor_time_constant_s: 0.06
 position_kp_s2: [0.7, 0.7, 1.8]
 velocity_kd_s: [1.4, 1.4, 2.2]
+# Faster, critically damped vertical response for marking; retain the acceleration limit.
+marking_vertical_kp_s2: 3.24
+marking_vertical_kd_s: 3.60
 attitude_kp_nm: [2.0, 2.0, 0.55]
 angular_velocity_kd_nms: [0.48, 0.48, 0.16]
 max_horizontal_acceleration_m_s2: 2.0
